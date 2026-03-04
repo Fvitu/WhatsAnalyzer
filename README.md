@@ -90,6 +90,15 @@ LOG_LEVEL=INFO
 
 Only `SECRET_KEY` is required for session and CSRF protection; adjust other values as needed.
 
+## 🖥️ AI Disclosure
+
+I used AI as a "pair programmer" and design assistant to speed up development, specifically for:
+- **Visual Assets:** Generating the initial concept for the project's logo.
+- **Frontend Boilerplate:** Assisting with the HTML/CSS structure, responsive layout boxes, and the initial setup for rendering the charts on the dashboard.
+- **Debugging:** Troubleshooting UI alignment issues and minor CSS conflicts.
+- **Documentation:** Structuring and refining the text for the project's README file.
+- **Logic and Backend:** The core Python architecture, chat parsing algorithms, data extraction, and all statistical calculations were 100% designed and implemented manually by me.
+
 ## ⚠️ Disclaimer
 
 This tool is intended for personal analysis of your own conversations. Always respect the privacy of the people you chat with. Exported chat files contain sensitive information — handle them with care.
