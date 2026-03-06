@@ -1,41 +1,42 @@
 # ============================================
-# Dependencias Mínimas (Sin Base de Datos)
+# Minimal Dependencies (No Database)
 # ============================================
 
-# Flask Core (REQUERIDO)
+# Flask Core (REQUIRED)
 flask>=3.0.0
 flask_wtf>=1.2.0
 werkzeug>=3.0.0
+gunicorn>=21.2.0
 
-# Environment Configuration (REQUERIDO)
+# Environment Configuration (REQUIRED)
 python-dotenv>=1.0.0
 
 # ============================================
-# OBSOLETO - No necesario en modo privado
+# OBSOLETE - Not needed in private mode
 # ============================================
 
-# Database (NO UTILIZADO)
+# Database (NOT USED)
 # flask-sqlalchemy>=3.1.0
 # sqlalchemy>=2.0.0
 
-# Background Tasks (NO UTILIZADO)
+# Background Tasks (NOT USED)
 # celery>=5.3.0
 # redis>=5.0.0
 
 # ============================================
-# OPCIONAL - Mejora funcionalidad
+# OPTIONAL - Improves functionality
 # ============================================
 
-# File Validation (OPCIONAL - tiene fallback)
+# File Validation (OPTIONAL - has fallback)
 python-magic>=0.4.27
 python-magic-bin>=0.4.14; sys_platform == 'win32'
 
-# Utilities (OPCIONAL)
+# Utilities (OPTIONAL)
 emoji>=2.8.0
 pytz>=2023.3
 
 # ============================================
-# NLP / Semantic Analysis (OPCIONAL)
+# NLP / Semantic Analysis (OPTIONAL)
 # ============================================
 
 # spaCy for robust tokenization + lemmatization (models installed separately)
@@ -44,17 +45,17 @@ spacy>=3.7.0
 # Lightweight sentiment analyzer (no NLTK downloads required)
 vaderSentiment>=3.3.2
 
-# Testing (OPCIONAL - para desarrollo)
+# Testing (OPTIONAL - for development)
 pytest>=7.4.0
 pytest-cov>=4.1.0
 pytest-flask>=1.2.0
 
-# Development (OPCIONAL - para desarrollo)
+# Development (OPTIONAL - for development)
 black>=23.0.0
 flake8>=6.0.0
 
 # ============================================
-# INSTALACIÓN MÍNIMA
+# MINIMAL INSTALLATION
 # ============================================
 # pip install flask flask_wtf werkzeug python-dotenv
 

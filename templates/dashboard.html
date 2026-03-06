@@ -1,5 +1,5 @@
 {% extends "./layout.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}WhatsAnalyzer{% endblock %}
 {% block customCSS %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
 <style>
@@ -33,8 +33,8 @@
 <body>
 	<nav class="navbar navbar-expand-lg sticky-top">
 		<div class="container-fluid">
-			<a class="navbar-brand d-flex align-items-center" href="{{ url_for('dashboard') }}">
-				<img src="{{ url_for('static', filename='img/WhatsAnalyzer v2.png') }}" alt="" width="20" height="20" class="d-inline-block align-text-top me-2" />
+			<a class="navbar-brand d-flex align-items-center" href="{{ url_for('index') }}">
+				<img src="{{ url_for('static', filename='img/whatsanalyzer.png') }}" alt="" width="20" height="20" class="d-inline-block align-text-top me-2" />
 				<span class="fw-bold">WhatsAnalyzer</span>
 			</a>
 			<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
@@ -42,7 +42,7 @@
 			</button>
 			<div class="collapse navbar-collapse" id="navbarSupportedContent">
 				<ul class="navbar-nav me-auto mb-2 mb-lg-0">
-					<li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('dashboard') }}" data-i18n="nav.dashboard">Dashboard</a></li>
+					<li class="nav-item"><a class="nav-link active" aria-current="page" href="{{ url_for('index') }}" data-i18n="nav.dashboard">Dashboard</a></li>
 				</ul>
 				<div class="d-flex align-items-center gap-3">
 					<button type="button" class="btn btn-sm btn-primary d-flex align-items-center" data-bs-toggle="modal" data-bs-target="#uploadModal">
@@ -428,7 +428,7 @@
 		<div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
 			<div class="modal-dialog">
 				<div class="modal-content">
-					<form action="{{ url_for('dashboard') }}" method="POST" enctype="multipart/form-data">
+					<form action="{{ url_for('index') }}" method="POST" enctype="multipart/form-data">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 						<div class="modal-header">
 							<h5 class="modal-title" id="uploadModalLabel" data-i18n="modal.title">Upload WhatsApp chat</h5>

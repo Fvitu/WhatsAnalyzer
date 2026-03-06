@@ -16,36 +16,55 @@ except Exception:  # pragma: no cover
     SentimentIntensityAnalyzer = None
 
 # --- Expresiones Regulares ---
-# Se admite una coma opcional y año de 2 o 4 dígitos.
-message_pattern = re.compile(r"^(\d{1,2}/\d{1,2}/\d{2,4}),?\s+(\d{1,2}:\d{2}) - (.*)$")
+# Invisible Unicode characters that WhatsApp may insert (LTR/RTL marks,
+# directional formatting, zero-width joiners, BOM, etc.).
+_invisible_chars_re = re.compile(
+    r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\u200b\u200c\u200d\ufeff]"
+)
 
-# Para detectar emojis individualmente (rangos Unicode ampliados)
+# Main message pattern — supports multiple WhatsApp export formats:
+#   - Date separators: /  .  -
+#   - 12h (AM/PM) and 24h time, optional seconds
+#   - Separator: hyphen (-), en-dash (\u2013), em-dash (\u2014)
+#   - Optional brackets for iOS exports: [date, time]
+#   - AM/PM variants: am, PM, a.m., p. m., etc.
+message_pattern = re.compile(
+    r"^\[?"
+    r"(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})"
+    r",?\s+"
+    r"(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp]\.?\s*[Mm]\.?)?)"
+    r"(?:\]\s*[-\u2013\u2014]\s+|\]\s+|\s*[-\u2013\u2014]\s+)"
+    r"(.*)$"
+)
+
+
+# To detect individual emojis (extended Unicode ranges)
 emoji_pattern = re.compile(
     "["
-    "\U0001f600-\U0001f64f"  # Emoticons (caras)
-    "\U0001f300-\U0001f5ff"  # Símbolos y pictogramas misceláneos
-    "\U0001f680-\U0001f6ff"  # Transporte y símbolos de mapas
-    "\U0001f700-\U0001f77f"  # Símbolos alquímicos
-    "\U0001f780-\U0001f7ff"  # Formas geométricas extendidas
-    "\U0001f800-\U0001f8ff"  # Flechas suplementarias-C
-    "\U0001f900-\U0001f9ff"  # Símbolos y pictogramas suplementarios (emojis nuevos)
-    "\U0001fa00-\U0001fa6f"  # Símbolos de ajedrez
-    "\U0001fa70-\U0001faff"  # Símbolos y pictogramas extendidos-A (emojis 2020+)
-    "\U0001fb00-\U0001fbff"  # Símbolos para terminales legacy
-    "\U0001f1e0-\U0001f1ff"  # Indicadores de región (banderas)
+    "\U0001f600-\U0001f64f"  # Emoticons (faces)
+    "\U0001f300-\U0001f5ff"  # Miscellaneous symbols and pictographs
+    "\U0001f680-\U0001f6ff"  # Transport and map symbols
+    "\U0001f700-\U0001f77f"  # Alchemical symbols
+    "\U0001f780-\U0001f7ff"  # Geometric shapes extended
+    "\U0001f800-\U0001f8ff"  # Supplemental arrows-C
+    "\U0001f900-\U0001f9ff"  # Supplemental symbols and pictographs (new emojis)
+    "\U0001fa00-\U0001fa6f"  # Chess symbols
+    "\U0001fa70-\U0001faff"  # Symbols and pictographs extended-A (emojis 2020+)
+    "\U0001fb00-\U0001fbff"  # Legacy terminal symbols
+    "\U0001f1e0-\U0001f1ff"  # Regional indicators (flags)
     "\U00002702-\U000027b0"  # Dingbats
-    "\U000024c2-\U0001f251"  # Símbolos encerrados
+    "\U000024c2-\U0001f251"  # Enclosed symbols
     "\U0001f004"  # Mahjong tile
-    "\U0001f0cf"  # Carta de joker
-    "\U00002600-\U000026ff"  # Símbolos misceláneos (sol, luna, etc.)
+    "\U0001f0cf"  # Joker card
+    "\U00002600-\U000026ff"  # Miscellaneous symbols (sun, moon, etc.)
     "\U00002700-\U000027bf"  # Dingbats
-    "\U0000fe00-\U0000fe0f"  # Selectores de variación
-    "\U0001f100-\U0001f1ff"  # Suplemento alfanumérico encerrado
+    "\U0000fe00-\U0000fe0f"  # Variation selectors
+    "\U0001f100-\U0001f1ff"  # Enclosed alphanumeric supplement
     "]",
     flags=re.UNICODE,
 )
 
-# Patrón para identificar links
+# Pattern to identify links
 link_pattern = re.compile(r"https?://\S+")
 
 _basic_word_pattern = re.compile(r"\b\w+\b", flags=re.UNICODE)
@@ -287,7 +306,7 @@ def _basic_stopwords_en():
 
 def _basic_stopwords_es():
     return {
-        # Artículos
+        # Articles
         "el",
         "la",
         "los",
@@ -297,10 +316,10 @@ def _basic_stopwords_es():
         "unos",
         "unas",
         "lo",
-        # Contracciones
+        # Contractions
         "al",
         "del",
-        # Pronombres personales
+        # Personal pronouns
         "yo",
         "tú",
         "tu",
@@ -325,7 +344,7 @@ def _basic_stopwords_es():
         "la",
         "los",
         "las",
-        # Posesivos
+        # Possessives
         "mi",
         "mis",
         "tu",
@@ -352,7 +371,7 @@ def _basic_stopwords_es():
         "suya",
         "suyos",
         "suyas",
-        # Demostrativos
+        # Demonstratives
         "este",
         "esta",
         "estos",
@@ -368,7 +387,7 @@ def _basic_stopwords_es():
         "aquellos",
         "aquellas",
         "aquello",
-        # Preposiciones
+        # Prepositions
         "a",
         "ante",
         "bajo",
@@ -388,7 +407,7 @@ def _basic_stopwords_es():
         "sin",
         "sobre",
         "tras",
-        # Conjunciones
+        # Conjunctions
         "y",
         "e",
         "o",
@@ -406,7 +425,7 @@ def _basic_stopwords_es():
         "donde",
         "mientras",
         "aunque",
-        # Verbos auxiliares y comunes
+        # Auxiliary and common verbs
         "ser",
         "soy",
         "eres",
@@ -525,7 +544,7 @@ def _basic_stopwords_es():
         "queremos",
         "quieren",
         "quiso",
-        # Adverbios comunes
+        # Common adverbs
         "más",
         "menos",
         "muy",
@@ -568,7 +587,7 @@ def _basic_stopwords_es():
         "solo",
         "sólo",
         "además",
-        # Interrogativos
+        # Interrogatives
         "qué",
         "quién",
         "quiénes",
@@ -582,7 +601,7 @@ def _basic_stopwords_es():
         "dónde",
         "cuándo",
         "por qué",
-        # Indefinidos
+        # Indefinites
         "algo",
         "alguien",
         "alguno",
@@ -613,7 +632,7 @@ def _basic_stopwords_es():
         "veces",
         "día",
         "días",
-        # Palabras de chat comunes
+        # Common chat words
         "sí",
         "no",
         "ok",
@@ -637,7 +656,7 @@ def _basic_stopwords_es():
         "hola",
         "chao",
         "adiós",
-        # Otras palabras muy comunes
+        # Other very common words
         "cosa",
         "cosas",
         "vez",
@@ -706,16 +725,45 @@ def _sentiment_label(compound: float) -> str:
 
 def parse_date(date_str, time_str):
     """
-    Dado un string de fecha y hora, prueba distintos formatos para parsearlo.
-    Se prueban tanto mes/día/año como día/mes/año, con año de 2 o 4 dígitos.
-    Prioriza mes/día/año (formato común en WhatsApp exports).
+    Given a date and time string, tries different formats to parse it.
+    Tests both month/day/year and day/month/year, with 2 or 4 digit years.
+    Supports 12h (AM/PM) and 24h formats, with or without seconds.
     """
+    # Normalize date separators to /
+    date_str = date_str.replace(".", "/").replace("-", "/")
+
+    time_str = time_str.strip()
+
+    # Normalize AM/PM variants (a.m., p. m., pm, PM, etc.) to uppercase AM/PM
+    am_pm_match = re.search(r"([AaPp])\.?\s*([Mm])\.?\s*$", time_str)
+    if am_pm_match:
+        time_str = (
+            time_str[: am_pm_match.start()].rstrip()
+            + " "
+            + am_pm_match.group(1).upper()
+            + am_pm_match.group(2).upper()
+        )
+
     date_time_str = f"{date_str} {time_str}"
     formatos = [
-        "%m/%d/%y %H:%M",  # US format: month/day/year (2 digits) - priority
-        "%m/%d/%Y %H:%M",  # US format: month/day/year (4 digits)
-        "%d/%m/%y %H:%M",  # EU format: day/month/year (2 digits)
-        "%d/%m/%Y %H:%M",  # EU format: day/month/year (4 digits)
+        # 12-hour with AM/PM
+        "%m/%d/%y %I:%M %p",
+        "%m/%d/%Y %I:%M %p",
+        "%d/%m/%y %I:%M %p",
+        "%d/%m/%Y %I:%M %p",
+        "%m/%d/%y %I:%M:%S %p",
+        "%m/%d/%Y %I:%M:%S %p",
+        "%d/%m/%y %I:%M:%S %p",
+        "%d/%m/%Y %I:%M:%S %p",
+        # 24-hour
+        "%m/%d/%y %H:%M",
+        "%m/%d/%Y %H:%M",
+        "%d/%m/%y %H:%M",
+        "%d/%m/%Y %H:%M",
+        "%m/%d/%y %H:%M:%S",
+        "%m/%d/%Y %H:%M:%S",
+        "%d/%m/%y %H:%M:%S",
+        "%d/%m/%Y %H:%M:%S",
     ]
     for fmt in formatos:
         try:
@@ -727,17 +775,17 @@ def parse_date(date_str, time_str):
 
 def should_ignore_message(sender, message):
     """
-    Devuelve True si el mensaje es de sistema o no se considera conversacional.
-    Se ignoran:
-      - Mensajes cuyo texto sea "null".
-      - Mensajes con avisos típicos de sistema (cifrado, creación de grupo, etc.).
-    Soporta patrones en inglés y español.
+    Returns True if the message is a system message or not considered conversational.
+    Ignores:
+        - Messages whose text is "null".
+        - Messages with typical system notices (encryption, group creation, etc.).
+    Supports patterns in English and Spanish.
     """
     texto = message.strip().lower()
     ignore_patterns = [
-        # Genéricos
+        # Generic
         "null",
-        # Inglés - Cifrado y privacidad
+        # English - Encryption and privacy
         "end-to-end encrypted",
         "messages and calls are end-to-end encrypted",
         "only people in this chat can read",
@@ -745,7 +793,7 @@ def should_ignore_message(sender, message):
         "your security code with",
         "security code changed",
         "tap to learn more",
-        # Inglés - Acciones de grupo
+        # English - Group actions
         "created group",
         "added you",
         "added to this group",
@@ -763,7 +811,7 @@ def should_ignore_message(sender, message):
         "waiting for this message",
         "missed voice call",
         "missed video call",
-        # Español - Cifrado y privacidad
+        # Spanish - Encryption and privacy
         "cifrado de extremo a extremo",
         "los mensajes y las llamadas están cifrados",
         "solo las personas de este chat pueden leer",
@@ -771,7 +819,7 @@ def should_ignore_message(sender, message):
         "tu código de seguridad con",
         "el código de seguridad cambió",
         "toca para más información",
-        # Español - Acciones de grupo
+        # Spanish - Group actions
         "creó el grupo",
         "creó este grupo",
         "te añadió",
@@ -795,12 +843,12 @@ def should_ignore_message(sender, message):
         "esperando este mensaje",
         "llamada de voz perdida",
         "videollamada perdida",
-        # Mensajes de ubicación
+        # Location messages
         "location:",
         "ubicación:",
         "live location",
         "ubicación en tiempo real",
-        # Contactos compartidos
+        # Shared contacts
         "contact card omitted",
         "tarjeta de contacto omitida",
     ]
@@ -811,12 +859,14 @@ def should_ignore_message(sender, message):
 
 
 def _parse_chat_lines(lines_iterable):
-    """Parsea iterables de líneas de chat y retorna la lista de mensajes."""
+    """Parses iterables of chat lines and returns the list of messages."""
     messages = []
     current_message = None
 
     for line in lines_iterable:
         line = line.rstrip("\n")
+        # Strip invisible Unicode characters that WhatsApp may insert
+        line = _invisible_chars_re.sub("", line)
         if not line:
             continue
 
@@ -852,20 +902,20 @@ def _parse_chat_lines(lines_iterable):
 
 def parse_chat(filename):
     """
-    Lee el archivo de WhatsApp desde disco y retorna la lista de mensajes.
+    Reads the WhatsApp file from disk and returns the list of messages.
     """
     with open(filename, encoding="utf-8") as f:
         return _parse_chat_lines(f)
 
 
 def parse_chat_stream(stream):
-    """Parsea un chat desde un objeto tipo archivo ya cargado en memoria."""
+    """Parses a chat from an already loaded file-like object in memory."""
     return _parse_chat_lines(stream)
 
 
 def format_duration(td):
     """
-    Formatea un timedelta para mostrarlo en minutos o en horas con un decimal.
+    Formats a timedelta to show it in minutes or in hours with one decimal.
     """
     total_seconds = td.total_seconds()
     if total_seconds < 3600:
@@ -878,57 +928,57 @@ def format_duration(td):
 
 def analyze_messages(messages):
     """
-    A partir de la lista de mensajes filtrados, calcula las estadísticas:
-      - Estadísticas generales: total de mensajes, participantes, mensajes por persona.
-      - Actividad: mensajes por día, por hora (de 00 a 23), por día de la semana,
-                   y la hora, día y persona más activos.
-      - Texto y Multimedia: palabras promedio por mensaje, palabras más utilizadas,
-                            total de multimedia y links.
-      - Emojis: total de emojis, ranking de emojis global y por persona (solo top 10).
-      - Conversaciones: iniciadores y tiempo promedio de conversación (segmentadas con gap de 2 horas).
-      - Racha conversacional más larga (días consecutivos) con inicio y fin.
+    From the filtered list of messages, calculates the statistics:
+        - General statistics: total messages, participants, messages per person.
+        - Activity: messages per day, per hour (00 to 23), per day of the week,
+                    and the most active hour, day, and person.
+        - Text and Multimedia: average words per message, most used words,
+                              total multimedia and links.
+        - Emojis: total emojis, global emoji ranking and by person (top 10 only).
+        - Conversations: starters and average conversation time (segmented with 2 hour gap).
+        - Longest conversation streak (consecutive days) with start and end.
     """
     stats = {}
 
-    # Ordenar mensajes por fecha para segmentar adecuadamente las conversaciones
+    # Sort messages by date to properly segment conversations
     messages = sorted(messages, key=lambda m: m["datetime"])
     total_messages = len(messages)
-    stats["total_mensajes"] = total_messages
+    stats["total_messages"] = total_messages
 
-    participantes = set()
-    mensajes_por_persona = defaultdict(int)
-    palabras_por_persona = defaultdict(int)  # Total de palabras por persona
-    mensajes_count_persona = defaultdict(int)  # Para calcular promedio
+    participants = set()
+    messages_per_person = defaultdict(int)
+    words_per_person = defaultdict(int)  # Total words per person
+    messages_count_person = defaultdict(int)  # For average calculation
     multimedia_count = 0
     total_emojis = 0
     total_links = 0
-    palabras_counter_raw = Counter()
-    palabras_counter_nlp = Counter()
+    words_counter_raw = Counter()
+    words_counter_nlp = Counter()
     emojis_counter = Counter()
-    mensajes_por_dia = defaultdict(int)
-    mensajes_por_hora = defaultdict(int)  # Contaremos por hora (0-23)
-    mensajes_por_dia_semana = defaultdict(int)
-    total_palabras = 0
+    messages_per_day = defaultdict(int)
+    messages_per_hour = defaultdict(int)  # By hour (0-23)
+    messages_per_weekday = defaultdict(int)
+    total_words = 0
 
-    # Emojis por persona
-    emojis_por_persona = defaultdict(Counter)
+    # Emojis by person
+    emojis_per_person = defaultdict(Counter)
 
-    # Lapso global
+    # Global span
     if messages:
-        inicio_global = messages[0]["datetime"]
-        fin_global = messages[-1]["datetime"]
-        lapso = fin_global - inicio_global
+        global_start = messages[0]["datetime"]
+        global_end = messages[-1]["datetime"]
+        span = global_end - global_start
     else:
-        inicio_global = fin_global = lapso = None
+        global_start = global_end = span = None
 
-    dias_semana = {
-        0: "Lunes",
-        1: "Martes",
-        2: "Miércoles",
-        3: "Jueves",
-        4: "Viernes",
-        5: "Sábado",
-        6: "Domingo",
+    weekdays = {
+        0: "Monday",
+        1: "Tuesday",
+        2: "Wednesday",
+        3: "Thursday",
+        4: "Friday",
+        5: "Saturday",
+        6: "Sunday",
     }
 
     # --- NLP/Sentiment setup (done once; used during the main loop) ---
@@ -966,45 +1016,46 @@ def analyze_messages(messages):
     sent_global_sum = 0.0
     sent_global_n = 0
 
-    # Estadísticas básicas
+    # Basic statistics
+
     for msg in messages:
         dt = msg["datetime"]
-        dia = dt.date().isoformat()
-        mensajes_por_dia[dia] += 1
+        day = dt.date().isoformat()
+        messages_per_day[day] += 1
 
-        mensajes_por_hora[dt.hour] += 1
+        messages_per_hour[dt.hour] += 1
 
-        weekday = dias_semana[dt.weekday()]
-        mensajes_por_dia_semana[weekday] += 1
+        weekday = weekdays[dt.weekday()]
+        messages_per_weekday[weekday] += 1
 
         if msg["sender"] is not None:
-            participantes.add(msg["sender"])
-            mensajes_por_persona[msg["sender"]] += 1
+            participants.add(msg["sender"])
+            messages_per_person[msg["sender"]] += 1
 
-        texto = msg["message"]
-        if "<Media omitted>" in texto:
+        text = msg["message"]
+        if "<Media omitted>" in text:
             multimedia_count += 1
-            texto = texto.replace("<Media omitted>", "")
+            text = text.replace("<Media omitted>", "")
 
-        links = link_pattern.findall(texto)
+        links = link_pattern.findall(text)
         total_links += len(links)
 
-        emojis_en_msg = emoji_pattern.findall(texto)
-        total_emojis += len(emojis_en_msg)
-        for em in emojis_en_msg:
+        emojis_in_msg = emoji_pattern.findall(text)
+        total_emojis += len(emojis_in_msg)
+        for em in emojis_in_msg:
             emojis_counter[em] += 1
             if msg["sender"] is not None:
-                emojis_por_persona[msg["sender"]][em] += 1
+                emojis_per_person[msg["sender"]][em] += 1
 
-        palabras = re.findall(r"\b\w+\b", texto.lower())
-        palabras_en_msg = len(palabras)
-        total_palabras += palabras_en_msg
-        palabras_counter_raw.update(palabras)
+        words = re.findall(r"\b\w+\b", text.lower())
+        words_in_msg = len(words)
+        total_words += words_in_msg
+        words_counter_raw.update(words)
 
-        # Contar palabras por persona
+        # Count words per person
         if msg["sender"] is not None:
-            palabras_por_persona[msg["sender"]] += palabras_en_msg
-            mensajes_count_persona[msg["sender"]] += 1
+            words_per_person[msg["sender"]] += words_in_msg
+            messages_count_person[msg["sender"]] += 1
 
         # NLP/sentiment text (normalized once)
         normalized = _normalize_text_for_nlp(msg["message"])
@@ -1024,14 +1075,14 @@ def analyze_messages(messages):
                     continue
                 if w in primary or w in secondary:
                     continue
-                palabras_counter_nlp[w] += 1
+                words_counter_nlp[w] += 1
 
         # Sentiment (VADER) in-stream
         sender = msg.get("sender")
         if vader is not None and sender:
-            text = normalized.strip()
-            if text:
-                compound = float(vader.polarity_scores(text).get("compound", 0.0))
+            norm_text = normalized.strip()
+            if norm_text:
+                compound = float(vader.polarity_scores(norm_text).get("compound", 0.0))
                 label = _sentiment_label(compound)
 
                 sent_sum_by_persona[sender] += compound
@@ -1046,7 +1097,7 @@ def analyze_messages(messages):
                 sent_global_n += 1
                 sent_global_counts[label] += 1
 
-    palabras_promedio = total_palabras / total_messages if total_messages > 0 else 0
+    avg_words = total_words / total_messages if total_messages > 0 else 0
 
     # --- NLP: stopwords + lemmatization (spaCy if available) ---
     def _consume_spacy_texts(nlp, texts, stop_primary: set, stop_secondary: set):
@@ -1062,7 +1113,7 @@ def analyze_messages(messages):
                         continue
                     if w in stop_primary or w in stop_secondary:
                         continue
-                    palabras_counter_nlp[w] += 1
+                    words_counter_nlp[w] += 1
             return
 
         for doc in nlp.pipe(texts, batch_size=256):
@@ -1078,21 +1129,21 @@ def analyze_messages(messages):
                     continue
                 if lemma in stop_primary or lemma in stop_secondary:
                     continue
-                palabras_counter_nlp[lemma] += 1
+                words_counter_nlp[lemma] += 1
 
     if grouped_texts is not None:
         # Use both stopword sets regardless of detected language for bilingual chats.
         _consume_spacy_texts(nlp_en, grouped_texts.get("en", []), stop_en, stop_es)
         _consume_spacy_texts(nlp_es, grouped_texts.get("es", []), stop_es, stop_en)
 
-    sentimiento_por_persona = {}
-    for persona in participantes:
-        n = sent_count_by_persona.get(persona, 0)
-        avg = (sent_sum_by_persona.get(persona, 0.0) / n) if n else 0.0
+    sentiment_per_person = {}
+    for person in participants:
+        n = sent_count_by_persona.get(person, 0)
+        avg = (sent_sum_by_persona.get(person, 0.0) / n) if n else 0.0
         counts = sent_counts_by_persona.get(
-            persona, {"positive": 0, "neutral": 0, "negative": 0}
+            person, {"positive": 0, "neutral": 0, "negative": 0}
         )
-        sentimiento_por_persona[persona] = {
+        sentiment_per_person[person] = {
             "promedio_compound": round(avg, 4),
             "positive": int(counts.get("positive", 0)),
             "neutral": int(counts.get("neutral", 0)),
@@ -1100,12 +1151,12 @@ def analyze_messages(messages):
             "total": int(n),
         }
 
-    sentimiento_por_dia = {}
+    sentiment_per_day = {}
     for day, n in sent_count_by_day.items():
         if n:
-            sentimiento_por_dia[day] = round(sent_sum_by_day[day] / n, 4)
+            sentiment_per_day[day] = round(sent_sum_by_day[day] / n, 4)
 
-    sentimiento_global = {
+    sentiment_global = {
         "promedio_compound": (
             round((sent_global_sum / sent_global_n), 4) if sent_global_n else 0.0
         ),
@@ -1125,105 +1176,100 @@ def analyze_messages(messages):
         },
     }
 
-    # Aseguramos keys de "00" a "23" para mensajes por hora
-    mensajes_por_hora_formateado = {
-        f"{h:02d}": mensajes_por_hora.get(h, 0) for h in range(24)
+    # Ensure keys from "00" to "23" for messages per hour
+    messages_per_hour_formatted = {
+        f"{h:02d}": messages_per_hour.get(h, 0) for h in range(24)
     }
 
-    # Hora, día de la semana y persona más activos
-    if mensajes_por_hora:
-        hora_mas_activa = max(mensajes_por_hora, key=mensajes_por_hora.get)
-        hora_mas_activa_cant = mensajes_por_hora[hora_mas_activa]
+    # Most active hour, day of the week, and person
+    if messages_per_hour:
+        most_active_hour = max(messages_per_hour, key=messages_per_hour.get)
+        most_active_hour_count = messages_per_hour[most_active_hour]
     else:
-        hora_mas_activa = None
-        hora_mas_activa_cant = 0
+        most_active_hour = None
+        most_active_hour_count = 0
 
-    if mensajes_por_dia_semana:
-        dia_semana_mas_activo = max(
-            mensajes_por_dia_semana, key=mensajes_por_dia_semana.get
-        )
-        dia_semana_mas_activo_cant = mensajes_por_dia_semana[dia_semana_mas_activo]
+    if messages_per_weekday:
+        most_active_weekday = max(messages_per_weekday, key=messages_per_weekday.get)
+        most_active_weekday_count = messages_per_weekday[most_active_weekday]
     else:
-        dia_semana_mas_activo = None
-        dia_semana_mas_activo_cant = 0
+        most_active_weekday = None
+        most_active_weekday_count = 0
 
-    if mensajes_por_persona:
-        persona_mas_activa = max(mensajes_por_persona, key=mensajes_por_persona.get)
-        persona_mas_activa_cant = mensajes_por_persona[persona_mas_activa]
+    if messages_per_person:
+        most_active_person = max(messages_per_person, key=messages_per_person.get)
+        most_active_person_count = messages_per_person[most_active_person]
     else:
-        persona_mas_activa = None
-        persona_mas_activa_cant = 0
+        most_active_person = None
+        most_active_person_count = 0
 
-    # Conversaciones: segmentación usando gap de 2 horas
-    conversaciones = []
+    # Conversations: segmentation using 2 hour gap
+    conversations = []
     if messages:
-        conv_iniciador = messages[0]["sender"]
-        conv_inicio = messages[0]["datetime"]
-        conv_fin = messages[0]["datetime"]
+        conv_starter = messages[0]["sender"]
+        conv_start = messages[0]["datetime"]
+        conv_end = messages[0]["datetime"]
         prev_dt = messages[0]["datetime"]
         for msg in messages[1:]:
             dt = msg["datetime"]
             if (dt - prev_dt) < timedelta(hours=2):
-                conv_fin = dt
+                conv_end = dt
             else:
-                duracion = conv_fin - conv_inicio
-                if duracion.total_seconds() > 0:
-                    conversaciones.append(
+                duration = conv_end - conv_start
+                if duration.total_seconds() > 0:
+                    conversations.append(
                         {
-                            "inicio": conv_inicio,
-                            "fin": conv_fin,
-                            "duracion": duracion,
-                            "iniciador": conv_iniciador,
+                            "start": conv_start,
+                            "end": conv_end,
+                            "duration": duration,
+                            "starter": conv_starter,
                         }
                     )
-                conv_iniciador = msg["sender"]
-                conv_inicio = dt
-                conv_fin = dt
+                conv_starter = msg["sender"]
+                conv_start = dt
+                conv_end = dt
             prev_dt = dt
-        duracion = conv_fin - conv_inicio
-        if duracion.total_seconds() > 0:
-            conversaciones.append(
+        duration = conv_end - conv_start
+        if duration.total_seconds() > 0:
+            conversations.append(
                 {
-                    "inicio": conv_inicio,
-                    "fin": conv_fin,
-                    "duracion": duracion,
-                    "iniciador": conv_iniciador,
+                    "start": conv_start,
+                    "end": conv_end,
+                    "duration": duration,
+                    "starter": conv_starter,
                 }
             )
 
-    # Sólo considerar conversaciones con duración > 0
-    conversaciones_validas = [
-        c for c in conversaciones if c["duracion"].total_seconds() > 0
+    # Only consider conversations with duration > 0
+    valid_conversations = [
+        c for c in conversations if c["duration"].total_seconds() > 0
     ]
-    if conversaciones_validas:
-        duraciones = [
-            conv["duracion"].total_seconds() for conv in conversaciones_validas
-        ]
-        promedio_segundos = sum(duraciones) / len(duraciones)
-        promedio_duracion = format_duration(timedelta(seconds=promedio_segundos))
-        # Calcular horas totales "desperdiciadas" chateando
-        total_horas_chat = sum(duraciones) / 3600
+    if valid_conversations:
+        durations = [conv["duration"].total_seconds() for conv in valid_conversations]
+        avg_seconds = sum(durations) / len(durations)
+        avg_duration = format_duration(timedelta(seconds=avg_seconds))
+        total_chat_hours = sum(durations) / 3600
     else:
-        promedio_duracion = "0 min"
-        total_horas_chat = 0
+        avg_duration = "0 min"
+        total_chat_hours = 0
 
-    # Iniciadores de conversaciones y porcentajes
-    iniciadores = Counter()
-    for conv in conversaciones_validas:
-        if conv["iniciador"]:
-            iniciadores[conv["iniciador"]] += 1
-    total_conversaciones = len(conversaciones_validas)
-    iniciadores_porcentajes = {
-        persona: f"{(count / total_conversaciones * 100):.1f}%"
-        for persona, count in iniciadores.items()
+    # Conversation starters and percentages
+    starters = Counter()
+    for conv in valid_conversations:
+        if conv["starter"]:
+            starters[conv["starter"]] += 1
+    total_conversations = len(valid_conversations)
+    starters_percentages = {
+        person: f"{(count / total_conversations * 100):.1f}%"
+        for person, count in starters.items()
     }
 
-    # Podio de iniciadores (ordenado de mayor a menor)
-    podio_iniciadores = iniciadores.most_common()
+    # Podium of starters (ordered from most to least)
+    starters_podium = starters.most_common()
 
-    # Calcular tiempo de respuesta promedio por persona
-    # Solo consideramos respuestas dentro de una conversación activa (gap < 2 horas)
-    tiempos_respuesta_por_persona = defaultdict(list)
+    # Calculate average response time per person
+    # Only consider responses within an active conversation (gap < 2 hours)
+    response_times_per_person = defaultdict(list)
 
     if len(messages) > 1:
         prev_msg = messages[0]
@@ -1232,146 +1278,146 @@ def analyze_messages(messages):
             prev_dt = prev_msg["datetime"]
             gap = (dt - prev_dt).total_seconds()
 
-            # Solo contar como respuesta si:
-            # 1. El gap es menor a 2 horas (misma conversación)
-            # 2. Es de una persona diferente (es una respuesta, no continuación)
-            # 3. El gap es mayor a 5 segundos (evitar mensajes muy seguidos)
+            # Only count as a response if:
+            # 1. The gap is less than 2 hours (same conversation)
+            # 2. It's from a different person (it's a response, not a continuation)
+            # 3. The gap is greater than 5 seconds (avoid very quick messages)
             if gap < 7200 and gap > 5 and msg["sender"] and prev_msg["sender"]:
                 if msg["sender"] != prev_msg["sender"]:
-                    tiempos_respuesta_por_persona[msg["sender"]].append(gap)
+                    response_times_per_person[msg["sender"]].append(gap)
 
             prev_msg = msg
 
-    # Calcular promedio de tiempo de respuesta por persona
-    promedio_respuesta_por_persona = {}
-    for persona, tiempos in tiempos_respuesta_por_persona.items():
-        if tiempos:
-            promedio_seg = sum(tiempos) / len(tiempos)
-            promedio_respuesta_por_persona[persona] = {
-                "promedio_segundos": promedio_seg,
-                "promedio_formateado": format_duration(timedelta(seconds=promedio_seg)),
-                "total_respuestas": len(tiempos),
+    # Calculate average response time per person
+    avg_response_per_person = {}
+    for person, times in response_times_per_person.items():
+        if times:
+            avg_sec = sum(times) / len(times)
+            avg_response_per_person[person] = {
+                "promedio_segundos": avg_sec,
+                "promedio_formateado": format_duration(timedelta(seconds=avg_sec)),
+                "total_respuestas": len(times),
             }
 
-    # Calcular promedio de palabras por mensaje por persona
-    palabras_promedio_por_persona = {}
-    for persona in participantes:
-        if mensajes_count_persona[persona] > 0:
-            promedio = palabras_por_persona[persona] / mensajes_count_persona[persona]
-            palabras_promedio_por_persona[persona] = round(promedio, 1)
+    # Calculate average words per message per person
+    avg_words_per_person = {}
+    for person in participants:
+        if messages_count_person[person] > 0:
+            avg = words_per_person[person] / messages_count_person[person]
+            avg_words_per_person[person] = round(avg, 1)
         else:
-            palabras_promedio_por_persona[persona] = 0
+            avg_words_per_person[person] = 0
 
-    # Racha conversacional: días consecutivos (usando toordinal)
-    fechas = sorted({msg["datetime"].date() for msg in messages})
-    dias_activos = len(fechas)  # Días con al menos un mensaje
+    # Conversation streak: consecutive days (using toordinal)
+    dates = sorted({msg["datetime"].date() for msg in messages})
+    active_days = len(dates)  # Days with at least one message
 
     longest_streak = 0
     current_streak = 1
     streak_start = streak_end = None
-    temp_start = fechas[0] if fechas else None
-    for i in range(1, len(fechas)):
-        # Permitir racha si la diferencia es 0 (mismo día) o 1 (día siguiente)
-        if (fechas[i] - fechas[i - 1]).days <= 1:
+    temp_start = dates[0] if dates else None
+    for i in range(1, len(dates)):
+        # Allow streak if the difference is 0 (same day) or 1 (next day)
+        if (dates[i] - dates[i - 1]).days <= 1:
             current_streak += 1
         else:
             if current_streak > longest_streak:
                 longest_streak = current_streak
                 streak_start = temp_start
-                streak_end = fechas[i - 1]
+                streak_end = dates[i - 1]
             current_streak = 1
-            temp_start = fechas[i]
-    if fechas:
+            temp_start = dates[i]
+    if dates:
         if current_streak > longest_streak:
             longest_streak = current_streak
             streak_start = temp_start
-            streak_end = fechas[-1]
+            streak_end = dates[-1]
     if streak_start and streak_end:
-        racha_dias = (streak_end - streak_start).days + 1
+        streak_days = (streak_end - streak_start).days + 1
     else:
-        racha_dias = 0
+        streak_days = 0
 
-    # Formatear fechas al formato dd-mm-yyyy para lapso y racha
-    # Calcular días totales de conversación
-    total_dias = (
-        (fin_global.date() - inicio_global.date()).days
-        if (inicio_global and fin_global)
+    # Format dates to dd-mm-yyyy for span and streak
+    # Calculate total days of conversation
+    total_days = (
+        (global_end.date() - global_start.date()).days
+        if (global_start and global_end)
         else 0
     )
 
-    lapso_tiempo = {
-        "inicio": inicio_global.strftime("%d-%m-%Y") if inicio_global else None,
-        "fin": fin_global.strftime("%d-%m-%Y") if fin_global else None,
-        "duracion": str(lapso) if lapso else None,
-        "total_dias": total_dias,
+    time_span = {
+        "inicio": global_start.strftime("%d-%m-%Y") if global_start else None,
+        "fin": global_end.strftime("%d-%m-%Y") if global_end else None,
+        "duration": str(span) if span else None,
+        "total_dias": total_days,
     }
-    racha_conversacional = {
-        "duracion_dias": racha_dias,
-        "inicio": streak_start.strftime("%d-%m-%Y") if streak_start else None,
-        "fin": streak_end.strftime("%d-%m-%Y") if streak_end else None,
+    conversation_streak = {
+        "streak_days": streak_days,
+        "start": streak_start.strftime("%d-%m-%Y") if streak_start else None,
+        "end": streak_end.strftime("%d-%m-%Y") if streak_end else None,
     }
 
-    # Armado final de estadísticas agrupado por categorías
+    # Final assembly of statistics grouped by categories
     stats_final = {
-        # Estadísticas generales
-        "total_mensajes": stats["total_mensajes"],
-        "participantes": list(participantes),
-        "mensajes_por_persona": dict(mensajes_por_persona),
-        "persona_mas_activa": {
-            "persona": persona_mas_activa,
-            "cantidad": persona_mas_activa_cant,
+        # General statistics
+        "total_mensajes": stats["total_messages"],
+        "participantes": list(participants),
+        "mensajes_por_persona": dict(messages_per_person),
+        "most_active_person": {
+            "person": most_active_person,
+            "count": most_active_person_count,
         },
-        # Actividad
-        "mensajes_por_dia": dict(mensajes_por_dia),
-        "mensajes_por_hora": mensajes_por_hora_formateado,
-        "dia_semana_mas_activo": {
-            "dia": dia_semana_mas_activo,
-            "cantidad": dia_semana_mas_activo_cant,
+        # Activity
+        "mensajes_por_dia": dict(messages_per_day),
+        "mensajes_por_hora": messages_per_hour_formatted,
+        "most_active_weekday": {
+            "weekday": most_active_weekday,
+            "count": most_active_weekday_count,
         },
         "mensajes_promedio_por_dia": (
-            total_messages / ((fin_global.date() - inicio_global.date()).days + 1)
-            if (inicio_global and fin_global)
+            total_messages / ((global_end.date() - global_start.date()).days + 1)
+            if (global_start and global_end)
             else 0
         ),
-        "dias_activos": dias_activos,  # Días con al menos un mensaje
-        # Texto y Multimedia
-        "palabras_promedio_por_mensaje": palabras_promedio,
-        "palabras_promedio_por_persona": palabras_promedio_por_persona,
+        "dias_activos": active_days,  # Days with at least one message
+        # Text and Multimedia
+        "avg_words_per_message": avg_words,
+        "palabras_promedio_por_persona": avg_words_per_person,
         # Keep both raw and NLP-cleaned variants. Frontend can prefer NLP.
-        "palabras_mas_utilizadas_raw": palabras_counter_raw.most_common(10),
-        "palabras_mas_utilizadas_nlp": palabras_counter_nlp.most_common(50),
+        "most_used_words_raw": words_counter_raw.most_common(10),
+        "palabras_mas_utilizadas_nlp": words_counter_nlp.most_common(50),
         # Backward-compatible key (now returns NLP-cleaned words)
         "palabras_mas_utilizadas": (
-            palabras_counter_nlp.most_common(10)
-            if palabras_counter_nlp
-            else palabras_counter_raw.most_common(10)
+            words_counter_nlp.most_common(10)
+            if words_counter_nlp
+            else words_counter_raw.most_common(10)
         ),
         "total_multimedia": multimedia_count,
         "total_links": total_links,
         # Sentiment
-        "sentimiento_por_persona": sentimiento_por_persona,
-        "sentimiento_por_dia": sentimiento_por_dia,
-        "sentimiento_global": sentimiento_global,
+        "sentimiento_por_persona": sentiment_per_person,
+        "sentimiento_por_dia": sentiment_per_day,
+        "sentimiento_global": sentiment_global,
         # Emojis
         "total_emojis": total_emojis,
         "emojis_mas_utilizados": emojis_counter.most_common(10),
         "emojis_por_persona": {
-            persona: counter.most_common(10)
-            for persona, counter in emojis_por_persona.items()
+            person: counter.most_common(10)
+            for person, counter in emojis_per_person.items()
         },
-        # Conversaciones
+        # Conversations
         "iniciadores_de_conversacion": {
-            "iniciadores": dict(iniciadores),
-            "porcentajes": iniciadores_porcentajes,
-            "total_conversaciones": total_conversaciones,
-            "podio": podio_iniciadores,
+            "starters": dict(starters),
+            "porcentajes": starters_percentages,
+            "total_conversations": total_conversations,
+            "podio": starters_podium,
         },
-        "tiempo_promedio_conversacion": promedio_duracion,
-        "tiempo_respuesta_por_persona": promedio_respuesta_por_persona,
-        "horas_totales_chat": round(total_horas_chat, 1),
-        "lapso_tiempo": lapso_tiempo,
-        "racha_conversacional": racha_conversacional,
-        # NLP/Analysis metadata - informa qué funcionalidades están activas
+        "avg_conversation_time": avg_duration,
+        "tiempo_respuesta_por_persona": avg_response_per_person,
+        "horas_totales_chat": round(total_chat_hours, 1),
+        "lapso_tiempo": time_span,
+        "conversation_streak": conversation_streak,
+        # NLP/Analysis metadata - reports which features are active
         "nlp_info": {
             "spacy_available": spacy is not None,
             "spacy_en_model": nlp_en is not None,
@@ -1381,8 +1427,8 @@ def analyze_messages(messages):
             "stopwords_es_count": len(stop_es),
             "sentiment_engine": "vader" if vader is not None else "disabled",
             "sentiment_available": vader is not None,
-            "words_processed_nlp": sum(palabras_counter_nlp.values()),
-            "words_processed_raw": sum(palabras_counter_raw.values()),
+            "words_processed_nlp": sum(words_counter_nlp.values()),
+            "words_processed_raw": sum(words_counter_raw.values()),
         },
     }
 
@@ -1391,14 +1437,14 @@ def analyze_messages(messages):
 
 def process_chat(input_file, output_file):
     """
-    Procesa el chat exportado de WhatsApp (archivo .txt) y exporta las estadísticas en formato JSON.
+    Processes the exported WhatsApp chat (.txt file) and exports the statistics in JSON format.
 
-    Parámetros:
-      input_file: ruta al archivo de chat.
-      output_file: ruta de salida para el JSON resultante.
+    Parameters:
+        input_file: path to the chat file.
+        output_file: output path for the resulting JSON.
     """
     messages = parse_chat(input_file)
     stats = analyze_messages(messages)
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(stats, f, ensure_ascii=False, indent=4)
-    print(f"Estadísticas exportadas a {output_file}")
+    print(f"Statistics exported to {output_file}")

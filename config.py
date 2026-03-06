@@ -4,8 +4,10 @@ import logging
 from datetime import timedelta
 from dotenv import load_dotenv
 
-
-load_dotenv()
+# Load .env from project root explicitly so it also works on WSGI hosts
+# where the current working directory may differ from the app directory.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 logger = logging.getLogger("config")
 

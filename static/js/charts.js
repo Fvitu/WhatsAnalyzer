@@ -8,61 +8,61 @@
 	// Demo chat sample (WhatsApp export format).
 	// This is a real-style chat sample (no precomputed statistics). Use it to
 	// download and upload to the backend for analysis.
-	const demoChat = `7/01/22, 21:05 - Grupo: Ana creó el grupo "Plan Evento"
-7/01/22, 21:06 - Ana: Bienvenidos al grupo! Aquí iremos dejando avisos y material.
-7/01/22, 21:07 - Carlos: Gracias! 👋
-7/02/22, 08:00 - Marta: Buen día a todos ☀️
+	const demoChat = `7/01/22, 21:05 - Group: Ana created the group "Event Plan"
+7/01/22, 21:06 - Ana: Welcome to the group! Here we will post notices and materials.
+7/01/22, 21:07 - Carlos: Thanks! 👋
+7/02/22, 08:00 - Marta: Good morning everyone ☀️
 7/02/22, 08:05 - Luis: <Media omitted>
-7/02/22, 08:06 - Elena: Wow, buena foto 🙌
-7/03/22, 12:10 - Carlos: ¿Alguien trajo la lista de tareas?
-7/03/22, 12:11 - Ana: Sí, la subí al drive: https://example.com/plan-evento (revisen permisos)
-7/03/22, 12:12 - Marta: Perfecto, lo veo ahora
-7/04/22, 18:20 - Luis: Atención: cambio de horario a las 20:00
-7/04/22, 18:21 - Carlos: Ok, lo tengo anotado
+7/02/22, 08:06 - Elena: Wow, nice photo 🙌
+7/03/22, 12:10 - Carlos: Did anyone bring the task list?
+7/03/22, 12:11 - Ana: Yes, I uploaded it to the drive: https://example.com/plan-event (check permissions)
+7/03/22, 12:12 - Marta: Perfect, I'll check it now
+7/04/22, 18:20 - Luis: Attention: schedule change to 20:00
+7/04/22, 18:21 - Carlos: Ok, I have it noted
 7/05/22, 22:04 - Ana: <Media omitted>
 7/05/22, 22:14 - Carlos: Oaaa
-7/05/22, 22:14 - Carlos: Dale
+7/05/22, 22:14 - Carlos: Go ahead
 7/05/22, 22:14 - Carlos: 👍👍
-7/06/22, 09:30 - Marta: Enlace útil sobre logística: https://logistica.example.org/info
-7/06/22, 09:31 - Ana: Gracias! lo reviso
-7/07/22, 14:00 - Elena: ¿Quién puede traer el equipo de sonido?
-7/07/22, 14:02 - Luis: Yo puedo, lo llevo yo
-7/08/22, 11:15 - Ana: Eu porque no salen?
-7/08/22, 11:17 - Carlos: Estamos haciendo algo de catequesis
-7/08/22, 11:18 - Ana: Ah, entendido. Gracias!
-7/08/22, 11:20 - Marta: Hola a todos, llego un poco tarde
-7/08/22, 11:21 - Carlos: Bienvenido!
-7/08/22, 11:22 - Marta: Gracias, subo las fotos luego
-7/08/22, 11:23 - Ana: Perfecto, esperamos
-7/09/22, 16:45 - Carlos: Atención: se eliminó un mensaje
+7/06/22, 09:30 - Marta: Useful link about logistics: https://logistics.example.org/info
+7/06/22, 09:31 - Ana: Thanks! I'll check it
+7/07/22, 14:00 - Elena: Who can bring the sound equipment?
+7/07/22, 14:02 - Luis: I can, I'll bring it
+7/08/22, 11:15 - Ana: Why aren't they coming out?
+7/08/22, 11:17 - Carlos: We're doing some catechesis
+7/08/22, 11:18 - Ana: Ah, understood. Thanks!
+7/08/22, 11:20 - Marta: Hi everyone, I'm a bit late
+7/08/22, 11:21 - Carlos: Welcome!
+7/08/22, 11:22 - Marta: Thanks, I'll upload the photos later
+7/08/22, 11:23 - Ana: Perfect, we'll wait
+7/09/22, 16:45 - Carlos: Attention: a message was deleted
 7/09/22, 16:46 - Carlos: This message was deleted
-7/10/22, 09:05 - Carlos: Recuerden la reunión a las 19:00
-7/10/22, 09:06 - Marta: Listo, me anoto
-7/10/22, 19:01 - Luis: Estoy muy molesto con cómo se organizó todo; fue un desastre y no pienso volver a ayudar si sigue así 😡😤
-7/11/22, 18:20 - Carlos: Aquí va un mensaje largo que ocupa varias líneas:
-La segunda línea del mismo mensaje con más contexto y detalles técnicos que deberían
-ser interpretados por el parser y unirlas en una sola entrada de mensaje.
-7/11/22, 18:25 - Elena: Excelente explicación, gracias por el detalle.
-7/12/22, 20:30 - Ana: Qué tal estuvo hoy?
-7/12/22, 20:31 - Carlos: Muy bien, hubo mucha participación
-7/12/22, 20:33 - Marta: Me gustó la dinámica
-7/13/22, 08:45 - Ana: Gracias a todos, buen día
-7/13/22, 08:46 - Carlos: Buen día ☀️
-7/13/22, 08:47 - Marta: Buen día! 😊
-7/14/22, 10:00 - Luis: Compartí ubicación: https://www.google.com/maps/place/Some+Place
+7/10/22, 09:05 - Carlos: Remember the meeting at 19:00
+7/10/22, 09:06 - Marta: Ready, I'll sign up
+7/10/22, 19:01 - Luis: I'm very upset with how everything was organized; it was a disaster and I won't help again if it stays like this 😡😤
+7/11/22, 18:20 - Carlos: Here goes a long message that spans several lines:
+The second line of the same message with more context and technical details that should
+be interpreted by the parser and joined into a single message entry.
+7/11/22, 18:25 - Elena: Excellent explanation, thanks for the detail.
+7/12/22, 20:30 - Ana: How was it today?
+7/12/22, 20:31 - Carlos: Very good, there was a lot of participation
+7/12/22, 20:33 - Marta: I liked the dynamic
+7/13/22, 08:45 - Ana: Thanks everyone, good morning
+7/13/22, 08:46 - Carlos: Good morning ☀️
+7/13/22, 08:47 - Marta: Good morning! 😊
+7/14/22, 10:00 - Luis: Shared location: https://www.google.com/maps/place/Some+Place
 7/14/22, 10:01 - Ana: Contact card omitted
-7/15/22, 12:00 - Carlos: @Elena puedes confirmar la lista de invitados?
-7/15/22, 12:05 - Elena: Confirmado. Lista actualizada.
-7/16/22, 21:30 - Marta: Estoy muy contento con cómo salió todo 🎉🎉
-7/16/22, 21:31 - Ana: Estoy muy decepcionado con cómo salió todo. Fue un desastre y no siento que se haya coordinado nada. No volveré a participar si esto sigue así.
-7/17/22, 07:00 - Carlos: Hola, recordatorio: encuesta pendiente (llenar en https://survey.example)
-7/17/22, 07:05 - Elena: Ya la completé
-7/18/22, 22:10 - Luis: Cambio de número: Luis cambió su número de teléfono
-7/19/22, 09:00 - Ana: ¿Alguien tiene backup de las fotos? Las necesito para la próxima publicación
-7/19/22, 09:02 - Ana: Además, honestamente estoy muy molesto por la organización, muchas cosas fallaron y eso me frustró.
-7/19/22, 09:10 - Marta: Yo las subo en un rato
-7/20/22, 11:45 - Carlos: Último mensaje de prueba: emojis 👍😂😅❤️🔥🙏🥳😉
-7/20/22, 11:46 - Ana: Fin del chat de prueba.`;
+7/15/22, 12:00 - Carlos: @Elena can you confirm the guest list?
+7/15/22, 12:05 - Elena: Confirmed. List updated.
+7/16/22, 21:30 - Marta: I'm very happy with how everything turned out 🎉🎉
+7/16/22, 21:31 - Ana: I'm very disappointed with how everything turned out. It was a disaster and I don't feel anything was coordinated. I won't participate again if this continues.
+7/17/22, 07:00 - Carlos: Hi, reminder: pending survey (fill at https://survey.example)
+7/17/22, 07:05 - Elena: I already completed it
+7/18/22, 22:10 - Luis: Number change: Luis changed his phone number
+7/19/22, 09:00 - Ana: Does anyone have a backup of the photos? I need them for the next post
+7/19/22, 09:02 - Ana: Also, honestly I'm very upset about the organization, many things failed and that frustrated me.
+7/19/22, 09:10 - Marta: I'll upload them in a while
+7/20/22, 11:45 - Carlos: Last test message: emojis 👍😂😅❤️🔥🙏🥳😉
+7/20/22, 11:46 - Ana: End of test chat.`;
 
 	const charts = {};
 
@@ -237,7 +237,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 						},
 						scales: { y: { beginAtZero: true } },
 					},
-				})
+				}),
 			);
 		};
 
@@ -265,7 +265,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 						],
 					},
 					options: { responsive: true, maintainAspectRatio: false },
-				})
+				}),
 			);
 		}
 
@@ -287,7 +287,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 					],
 				},
 				options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
-			})
+			}),
 		);
 
 		const palabrasSource = stats.palabras_mas_utilizadas_nlp || stats.palabras_mas_utilizadas || [];
@@ -319,7 +319,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							x: { beginAtZero: true, ticks: { precision: 0 } },
 						},
 					},
-				})
+				}),
 			);
 		} else {
 			clearChart("wordCloudChart");
@@ -391,7 +391,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							},
 						},
 					},
-				})
+				}),
 			);
 		} else {
 			// Render an empty chart with a title so the section doesn't look broken
@@ -407,7 +407,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							title: { display: true, text: sentimentHint, font: { size: 14 } },
 						},
 					},
-				})
+				}),
 			);
 		}
 
@@ -446,7 +446,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							},
 						},
 					},
-				})
+				}),
 			);
 		} else {
 			safeRender(() =>
@@ -461,7 +461,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							title: { display: true, text: sentimentHint, font: { size: 14 } },
 						},
 					},
-				})
+				}),
 			);
 		}
 
@@ -481,7 +481,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 						],
 					},
 					options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
-				})
+				}),
 			);
 		}
 
@@ -509,7 +509,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 						maintainAspectRatio: false,
 						plugins: { legend: { display: false } },
 					},
-				})
+				}),
 			);
 		}
 
@@ -545,7 +545,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							},
 						},
 					},
-				})
+				}),
 			);
 		}
 
@@ -626,7 +626,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							},
 						},
 					},
-				})
+				}),
 			);
 		}
 
@@ -662,7 +662,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 							},
 						},
 					},
-				})
+				}),
 			);
 		}
 	};
@@ -884,7 +884,7 @@ ser interpretados por el parser y unirlas en una sola entrada de mensaje.
 			{
 				threshold: 0.05,
 				rootMargin: "0px 0px 100px 0px",
-			}
+			},
 		);
 
 		document.querySelectorAll(".animate-in").forEach((el) => {

@@ -2,11 +2,9 @@ from flask import (
     Flask,
     render_template,
     request,
-    redirect,
-    url_for,
     flash,
 )
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, CSRFError
 from config import config, Config
 import os
 import logging
@@ -17,25 +15,20 @@ from whatsapp_statistics import (
     parse_chat_stream,
 )
 import json
-from utils import FileValidator, format_file_size
+from utils import FileValidator
 
 
-# Configure minimal logging - NO file logging for privacy
 def setup_logging(app):
-    """Configure minimal console-only logging. NO files, NO user data stored."""
-    log_level = logging.ERROR  # Only errors, not info about files/users
+    log_level = logging.ERROR
 
-    # Simple formatter without sensitive details
     simple_formatter = logging.Formatter(
         "[%(asctime)s] %(levelname)s: %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
     )
 
-    # Console handler ONLY - no file logging for privacy
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(simple_formatter)
     console_handler.setLevel(log_level)
 
-    # Configure app logger
     app.logger.handlers = []
     app.logger.addHandler(console_handler)
     app.logger.setLevel(log_level)
@@ -49,10 +42,8 @@ config_class = config.get(env, Config)
 app = Flask(__name__)
 app.config.from_object(config_class)
 
-# Setup minimal logging
 setup_logging(app)
 
-# Validate configuration
 try:
     config_class.validate_required_settings()
 except ValueError as e:
@@ -61,10 +52,8 @@ except ValueError as e:
 
 config_class.enforce_security(app)
 
-# Initialize CSRF protection
 csrf = CSRFProtect(app)
 
-# Initialize file validator
 file_validator = FileValidator(
     allowed_extensions=app.config.get("ALLOWED_EXTENSIONS", {"txt"}),
     max_size_bytes=app.config.get("MAX_CONTENT_LENGTH", 10 * 1024 * 1024),
@@ -72,13 +61,22 @@ file_validator = FileValidator(
 
 
 def _merge_csp_sources(defaults, env_key):
-    """Combine default CSP sources with optional space-delimited additions."""
     sources = list(defaults)
     extras = os.getenv(env_key, "").split()
     for source in extras:
         if source and source not in sources:
             sources.append(source)
     return sources
+
+
+def _embed_mode_enabled():
+    explicit = os.getenv("ALLOW_IFRAME_EMBED", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    on_hf_spaces = bool(os.getenv("SPACE_ID") or os.getenv("HF_SPACE_ID"))
+    return explicit or on_hf_spaces
 
 
 def _build_content_security_policy():
@@ -116,6 +114,12 @@ def _build_content_security_policy():
         ["'self'", "https://cdn.jsdelivr.net"], "CSP_EXTRA_CONNECT_SRC"
     )
 
+    frame_ancestors = (
+        _merge_csp_sources(["https://huggingface.co"], "CSP_EXTRA_FRAME_ANCESTORS")
+        if _embed_mode_enabled()
+        else ["'none'"]
+    )
+
     directives = {
         "default-src": ["'self'"],
         "script-src": script_sources,
@@ -125,7 +129,7 @@ def _build_content_security_policy():
         "connect-src": connect_sources,
         "form-action": ["'self'"],
         "base-uri": ["'self'"],
-        "frame-ancestors": ["'none'"],
+        "frame-ancestors": frame_ancestors,
         "object-src": ["'none'"],
     }
 
@@ -134,21 +138,21 @@ def _build_content_security_policy():
     )
 
 
-# Configuración para subida de archivos
 UPLOAD_FOLDER = os.path.join(app.instance_path, "uploads")
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
-# Crear carpeta uploads si no existe
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": _build_content_security_policy(),
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": os.getenv("REFERRER_POLICY", "strict-origin-when-cross-origin"),
     "X-XSS-Protection": "1; mode=block",
     "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
 }
+
+if not _embed_mode_enabled():
+    SECURITY_HEADERS["X-Frame-Options"] = "DENY"
 
 
 @app.after_request
@@ -162,63 +166,48 @@ def apply_security_headers(response):
     return response
 
 
-@app.route("/")
+@app.route("/", methods=["GET", "POST"])
 def index():
-    return redirect(url_for("dashboard"))
-
-
-@app.route("/dashboard", methods=["GET", "POST"])
-def dashboard():
-    """Main dashboard"""
     try:
         analysis_data = None
 
         if request.method == "POST":
-            # Check if file is in request
             if "chatFile" not in request.files:
                 flash("File not found in the request", "error")
-                return redirect(request.url)
+                return render_template("dashboard.html", stats_json="null")
 
             file = request.files["chatFile"]
 
-            # Validate file using FileValidator
             is_valid, error_message, metadata = file_validator.validate_file(file)
 
             if not is_valid:
                 flash(error_message, "error")
-                return redirect(request.url)
-
-            file_size = metadata["size"]
+                return render_template("dashboard.html", stats_json="null")
 
             try:
                 start_time = time.time()
 
-                # Read file content (in memory only)
                 raw_bytes = file.stream.read()
                 if not raw_bytes:
                     flash("The file is empty", "error")
-                    return redirect(request.url)
+                    return render_template("dashboard.html", stats_json="null")
 
-                # Decode with fallback encoding
                 try:
                     text_content = raw_bytes.decode("utf-8")
                 except UnicodeDecodeError:
                     text_content = raw_bytes.decode("latin-1")
 
-                # Parse and analyze chat (all in memory, no storage)
                 messages = parse_chat_stream(io.StringIO(text_content))
 
                 if not messages:
                     flash("No valid WhatsApp messages found in the file", "warning")
-                    return redirect(request.url)
+                    return render_template("dashboard.html", stats_json="null")
 
-                # Analyze messages
                 stats = analyze_messages(messages)
                 analysis_data = stats
 
                 processing_time = time.time() - start_time
 
-                # Success message emphasizing privacy
                 flash(
                     f"Analysis completed! Processed {len(messages)} messages in {processing_time:.2f}s. "
                 )
@@ -244,29 +233,30 @@ def dashboard():
         return render_template("error.html", error=str(e))
 
 
+@app.errorhandler(401)
 def status_401(error):
-    return redirect(url_for("dashboard"))
+    return render_template("dashboard.html", stats_json="null")
 
 
+@app.errorhandler(404)
 def status_404(error):
     return "<h1>Page not found.</h1>"
 
 
 @app.errorhandler(413)
 def request_entity_too_large(error):
-    """Handle file too large error."""
     max_mb = app.config.get("MAX_CONTENT_LENGTH", 0) / (1024 * 1024)
     flash(f"File too large. Maximum size allowed: {max_mb:.1f}MB", "error")
-    return redirect(url_for("dashboard"))
+    return render_template("dashboard.html", stats_json="null")
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    app.logger.warning("CSRF validation failed: %s", error.description)
+    flash("Security validation failed. Please refresh the page and try again.", "error")
+    return render_template("dashboard.html", stats_json="null")
 
 
 if __name__ == "__main__":
-    env = os.getenv("FLASK_ENV", "development")
-    config_class = config.get(env, Config)
-    app.config.from_object(config_class)
-    config_class.enforce_security(app)
-    csrf.init_app(app)
-    app.register_error_handler(401, status_401)
-    app.register_error_handler(404, status_404)
     port = int(os.getenv("PORT", 5000))
     app.run(host="0.0.0.0", port=port)
