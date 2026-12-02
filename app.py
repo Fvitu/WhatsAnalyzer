@@ -3,12 +3,13 @@ from flask import (
     render_template,
     request,
     flash,
+    jsonify,
 )
 from flask_wtf.csrf import CSRFProtect, CSRFError
 from config import config, Config
 import os
 import logging
-import io
+import gzip
 import time
 from whatsapp_statistics import (
     analyze_messages,
@@ -85,7 +86,6 @@ def _build_content_security_policy():
             "'self'",
             "'unsafe-inline'",
             "https://cdn.jsdelivr.net",
-            "https://code.jquery.com",
         ],
         "CSP_EXTRA_SCRIPT_SRC",
     )
@@ -94,7 +94,6 @@ def _build_content_security_policy():
             "'self'",
             "'unsafe-inline'",
             "https://cdn.jsdelivr.net",
-            "https://site-assets.fontawesome.com",
             "https://fonts.googleapis.com",
         ],
         "CSP_EXTRA_STYLE_SRC",
@@ -103,7 +102,6 @@ def _build_content_security_policy():
         [
             "'self'",
             "https://cdn.jsdelivr.net",
-            "https://site-assets.fontawesome.com",
             "https://fonts.gstatic.com",
             "data:",
         ],
@@ -163,7 +161,30 @@ def apply_security_headers(response):
         response.headers.setdefault(
             "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
         )
+    if request.path.startswith("/static/") and response.status_code == 200:
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    if (
+        response.status_code == 200
+        and not response.direct_passthrough
+        and "Content-Encoding" not in response.headers
+        and "gzip" in request.headers.get("Accept-Encoding", "").lower()
+    ):
+        mimetype = response.mimetype or ""
+        if mimetype.startswith(("text/", "application/json", "application/javascript")):
+            data = response.get_data()
+            if len(data) > 1024:
+                compressed = gzip.compress(data, compresslevel=6)
+                if len(compressed) < len(data):
+                    response.set_data(compressed)
+                    response.headers["Content-Encoding"] = "gzip"
+                    response.headers["Content-Length"] = str(len(compressed))
+                    response.headers.add("Vary", "Accept-Encoding")
     return response
+
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok"}), 200
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -197,7 +218,7 @@ def index():
                 except UnicodeDecodeError:
                     text_content = raw_bytes.decode("latin-1")
 
-                messages = parse_chat_stream(io.StringIO(text_content))
+                messages = parse_chat_stream(text_content.splitlines())
 
                 if not messages:
                     flash("No valid WhatsApp messages found in the file", "warning")
@@ -223,7 +244,9 @@ def index():
                 flash(f"Error processing the file: {str(e)}", "error")
 
         stats_json = (
-            json.dumps(analysis_data, ensure_ascii=False) if analysis_data else "null"
+            json.dumps(analysis_data, ensure_ascii=False, separators=(",", ":"))
+            if analysis_data
+            else "null"
         )
 
         return render_template("dashboard.html", stats_json=stats_json)

@@ -68,6 +68,8 @@ emoji_pattern = re.compile(
 link_pattern = re.compile(r"https?://\S+")
 
 _basic_word_pattern = re.compile(r"\b\w+\b", flags=re.UNICODE)
+_am_pm_re = re.compile(r"([AaPp])\.?\s*([Mm])\.?\s*$")
+_date_sep_trans = str.maketrans(".-", "//")
 
 
 def _basic_stopwords_en():
@@ -695,15 +697,21 @@ def _get_vader():
         return None
 
 
-def _detect_lang_fast(text: str, stop_en: set, stop_es: set) -> str:
-    """Heuristic language detector: compares stopword hits for EN vs ES."""
-    # Limit token scan for performance on long messages.
-    tokens = _basic_word_pattern.findall(text.lower())[:60]
+def _detect_lang_from_tokens(tokens, stop_en: set, stop_es: set) -> str:
+    """Heuristic language detector from pre-tokenized lowercase words."""
     if not tokens:
         return "en"
-    en_hits = sum(1 for t in tokens if t in stop_en)
-    es_hits = sum(1 for t in tokens if t in stop_es)
+    sample = tokens[:60]
+    en_hits = sum(1 for t in sample if t in stop_en)
+    es_hits = sum(1 for t in sample if t in stop_es)
     return "es" if es_hits > en_hits else "en"
+
+
+def _detect_lang_fast(text: str, stop_en: set, stop_es: set) -> str:
+    """Heuristic language detector: compares stopword hits for EN vs ES."""
+    return _detect_lang_from_tokens(
+        _basic_word_pattern.findall(text.lower())[:60], stop_en, stop_es
+    )
 
 
 def _normalize_text_for_nlp(text: str) -> str:
@@ -723,54 +731,157 @@ def _sentiment_label(compound: float) -> str:
 # --- Funciones Auxiliares ---
 
 
+@lru_cache(maxsize=8192)
+def _parse_date_tuple(date_str: str):
+    """Parse normalized date_str into candidate (year, month, day) tuples in m/d then d/m order."""
+    parts = date_str.translate(_date_sep_trans).split("/")
+    if len(parts) != 3:
+        return ()
+    try:
+        p1, p2, y_str = parts
+        a = int(p1)
+        b = int(p2)
+        y = int(y_str)
+    except ValueError:
+        return ()
+    if len(y_str) == 2:
+        year = 2000 + y if y < 69 else 1900 + y
+    elif len(y_str) == 4:
+        year = y
+    else:
+        return ()
+    candidates = []
+    if 1 <= a <= 12 and 1 <= b <= 31:
+        candidates.append((year, a, b))
+    if 1 <= b <= 12 and 1 <= a <= 31 and a != b:
+        candidates.append((year, b, a))
+    return tuple(candidates)
+
+
 def parse_date(date_str, time_str):
     """
-    Given a date and time string, tries different formats to parse it.
+    Given a date and time string, parses it into a datetime.
     Tests both month/day/year and day/month/year, with 2 or 4 digit years.
     Supports 12h (AM/PM) and 24h formats, with or without seconds.
     """
-    # Normalize date separators to /
-    date_str = date_str.replace(".", "/").replace("-", "/")
+    candidates = _parse_date_tuple(date_str)
+    if not candidates:
+        raise ValueError(f"Formato de fecha/hora no reconocido: '{date_str} {time_str}'")
 
-    time_str = time_str.strip()
+    t = time_str.strip()
+    am_pm = None
+    m = _am_pm_re.search(t)
+    if m:
+        am_pm = m.group(1).upper()
+        t = t[: m.start()].rstrip()
 
-    # Normalize AM/PM variants (a.m., p. m., pm, PM, etc.) to uppercase AM/PM
-    am_pm_match = re.search(r"([AaPp])\.?\s*([Mm])\.?\s*$", time_str)
-    if am_pm_match:
-        time_str = (
-            time_str[: am_pm_match.start()].rstrip()
-            + " "
-            + am_pm_match.group(1).upper()
-            + am_pm_match.group(2).upper()
-        )
-
-    date_time_str = f"{date_str} {time_str}"
-    formatos = [
-        # 12-hour with AM/PM
-        "%m/%d/%y %I:%M %p",
-        "%m/%d/%Y %I:%M %p",
-        "%d/%m/%y %I:%M %p",
-        "%d/%m/%Y %I:%M %p",
-        "%m/%d/%y %I:%M:%S %p",
-        "%m/%d/%Y %I:%M:%S %p",
-        "%d/%m/%y %I:%M:%S %p",
-        "%d/%m/%Y %I:%M:%S %p",
-        # 24-hour
-        "%m/%d/%y %H:%M",
-        "%m/%d/%Y %H:%M",
-        "%d/%m/%y %H:%M",
-        "%d/%m/%Y %H:%M",
-        "%m/%d/%y %H:%M:%S",
-        "%m/%d/%Y %H:%M:%S",
-        "%d/%m/%y %H:%M:%S",
-        "%d/%m/%Y %H:%M:%S",
-    ]
-    for fmt in formatos:
+    t_parts = t.split(":")
+    if len(t_parts) == 2:
         try:
-            return datetime.strptime(date_time_str, fmt)
+            hour = int(t_parts[0])
+            minute = int(t_parts[1])
+            second = 0
+        except ValueError:
+            raise ValueError(f"Formato de fecha/hora no reconocido: '{date_str} {time_str}'")
+    elif len(t_parts) == 3:
+        try:
+            hour = int(t_parts[0])
+            minute = int(t_parts[1])
+            second = int(t_parts[2])
+        except ValueError:
+            raise ValueError(f"Formato de fecha/hora no reconocido: '{date_str} {time_str}'")
+    else:
+        raise ValueError(f"Formato de fecha/hora no reconocido: '{date_str} {time_str}'")
+
+    if am_pm is not None:
+        if not (1 <= hour <= 12):
+            raise ValueError(f"Formato de fecha/hora no reconocido: '{date_str} {time_str}'")
+        if am_pm == "A":
+            if hour == 12:
+                hour = 0
+        else:
+            if hour != 12:
+                hour += 12
+
+    for year, month, day in candidates:
+        try:
+            return datetime(year, month, day, hour, minute, second)
         except ValueError:
             continue
-    raise ValueError(f"Formato de fecha/hora no reconocido: '{date_time_str}'")
+    raise ValueError(f"Formato de fecha/hora no reconocido: '{date_str} {time_str}'")
+
+
+_IGNORE_PATTERNS = (
+    # Generic
+    "null",
+    # English - Encryption and privacy
+    "end-to-end encrypted",
+    "messages and calls are end-to-end encrypted",
+    "only people in this chat can read",
+    "learn more",
+    "your security code with",
+    "security code changed",
+    "tap to learn more",
+    # English - Group actions
+    "created group",
+    "added you",
+    "added to this group",
+    "removed from this group",
+    "left the group",
+    "changed the subject",
+    "changed this group's icon",
+    "changed the group description",
+    "you're now an admin",
+    "is no longer an admin",
+    "changed their phone number",
+    "deleted this message",
+    "this message was deleted",
+    "you deleted this message",
+    "waiting for this message",
+    "missed voice call",
+    "missed video call",
+    # Spanish - Encryption and privacy
+    "cifrado de extremo a extremo",
+    "los mensajes y las llamadas están cifrados",
+    "solo las personas de este chat pueden leer",
+    "más información",
+    "tu código de seguridad con",
+    "el código de seguridad cambió",
+    "toca para más información",
+    # Spanish - Group actions
+    "creó el grupo",
+    "creó este grupo",
+    "te añadió",
+    "te agregó",
+    "añadió",
+    "agregó",
+    "se unió con el enlace",
+    "salió del grupo",
+    "abandonó el grupo",
+    "eliminó a",
+    "expulsó a",
+    "ahora eres administrador",
+    "ya no es administrador",
+    "cambió el asunto",
+    "cambió el icono del grupo",
+    "cambió la descripción del grupo",
+    "cambió su número de teléfono",
+    "eliminó este mensaje",
+    "eliminaste este mensaje",
+    "se eliminó este mensaje",
+    "esperando este mensaje",
+    "llamada de voz perdida",
+    "videollamada perdida",
+    # Location messages
+    "location:",
+    "ubicación:",
+    "live location",
+    "ubicación en tiempo real",
+    # Shared contacts
+    "contact card omitted",
+    "tarjeta de contacto omitida",
+)
+_IGNORE_RE = re.compile("|".join(re.escape(p) for p in _IGNORE_PATTERNS))
 
 
 def should_ignore_message(sender, message):
@@ -782,80 +893,7 @@ def should_ignore_message(sender, message):
     Supports patterns in English and Spanish.
     """
     texto = message.strip().lower()
-    ignore_patterns = [
-        # Generic
-        "null",
-        # English - Encryption and privacy
-        "end-to-end encrypted",
-        "messages and calls are end-to-end encrypted",
-        "only people in this chat can read",
-        "learn more",
-        "your security code with",
-        "security code changed",
-        "tap to learn more",
-        # English - Group actions
-        "created group",
-        "added you",
-        "added to this group",
-        "removed from this group",
-        "left the group",
-        "changed the subject",
-        "changed this group's icon",
-        "changed the group description",
-        "you're now an admin",
-        "is no longer an admin",
-        "changed their phone number",
-        "deleted this message",
-        "this message was deleted",
-        "you deleted this message",
-        "waiting for this message",
-        "missed voice call",
-        "missed video call",
-        # Spanish - Encryption and privacy
-        "cifrado de extremo a extremo",
-        "los mensajes y las llamadas están cifrados",
-        "solo las personas de este chat pueden leer",
-        "más información",
-        "tu código de seguridad con",
-        "el código de seguridad cambió",
-        "toca para más información",
-        # Spanish - Group actions
-        "creó el grupo",
-        "creó este grupo",
-        "te añadió",
-        "te agregó",
-        "añadió",
-        "agregó",
-        "se unió con el enlace",
-        "salió del grupo",
-        "abandonó el grupo",
-        "eliminó a",
-        "expulsó a",
-        "ahora eres administrador",
-        "ya no es administrador",
-        "cambió el asunto",
-        "cambió el icono del grupo",
-        "cambió la descripción del grupo",
-        "cambió su número de teléfono",
-        "eliminó este mensaje",
-        "eliminaste este mensaje",
-        "se eliminó este mensaje",
-        "esperando este mensaje",
-        "llamada de voz perdida",
-        "videollamada perdida",
-        # Location messages
-        "location:",
-        "ubicación:",
-        "live location",
-        "ubicación en tiempo real",
-        # Shared contacts
-        "contact card omitted",
-        "tarjeta de contacto omitida",
-    ]
-    for pat in ignore_patterns:
-        if pat in texto:
-            return True
-    return False
+    return bool(_IGNORE_RE.search(texto))
 
 
 def _parse_chat_lines(lines_iterable):
@@ -1022,63 +1060,65 @@ def analyze_messages(messages):
         dt = msg["datetime"]
         day = dt.date().isoformat()
         messages_per_day[day] += 1
-
         messages_per_hour[dt.hour] += 1
+        messages_per_weekday[weekdays[dt.weekday()]] += 1
 
-        weekday = weekdays[dt.weekday()]
-        messages_per_weekday[weekday] += 1
+        sender = msg.get("sender")
+        if sender is not None:
+            participants.add(sender)
+            messages_per_person[sender] += 1
 
-        if msg["sender"] is not None:
-            participants.add(msg["sender"])
-            messages_per_person[msg["sender"]] += 1
-
-        text = msg["message"]
-        if "<Media omitted>" in text:
+        raw_text = msg["message"]
+        if "<Media omitted>" in raw_text:
             multimedia_count += 1
-            text = text.replace("<Media omitted>", "")
+            text = raw_text.replace("<Media omitted>", "")
+            text_no_media = raw_text.replace("<Media omitted>", " ")
+        else:
+            text = raw_text
+            text_no_media = raw_text
 
         links = link_pattern.findall(text)
-        total_links += len(links)
+        if links:
+            total_links += len(links)
+            normalized = link_pattern.sub(" ", text_no_media)
+        else:
+            normalized = text_no_media
 
-        emojis_in_msg = emoji_pattern.findall(text)
-        total_emojis += len(emojis_in_msg)
-        for em in emojis_in_msg:
-            emojis_counter[em] += 1
-            if msg["sender"] is not None:
-                emojis_per_person[msg["sender"]][em] += 1
+        if not text.isascii():
+            emojis_in_msg = emoji_pattern.findall(text)
+            if emojis_in_msg:
+                total_emojis += len(emojis_in_msg)
+                emojis_counter.update(emojis_in_msg)
+                if sender is not None:
+                    emojis_per_person[sender].update(emojis_in_msg)
 
-        words = re.findall(r"\b\w+\b", text.lower())
+        words = _basic_word_pattern.findall(text.lower())
         words_in_msg = len(words)
         total_words += words_in_msg
         words_counter_raw.update(words)
 
-        # Count words per person
-        if msg["sender"] is not None:
-            words_per_person[msg["sender"]] += words_in_msg
-            messages_count_person[msg["sender"]] += 1
-
-        # NLP/sentiment text (normalized once)
-        normalized = _normalize_text_for_nlp(msg["message"])
-        lang = _detect_lang_fast(normalized, stop_en, stop_es)
+        if sender is not None:
+            words_per_person[sender] += words_in_msg
+            messages_count_person[sender] += 1
 
         # Lemma/stopword word frequencies
         if grouped_texts is not None:
+            lang = _detect_lang_fast(normalized, stop_en, stop_es)
             grouped_texts[lang].append(normalized)
         else:
-            # Fallback mode (no spaCy models): tokenize + stopwords inline
+            norm_words = (
+                _basic_word_pattern.findall(normalized.lower())
+                if links or text_no_media != text
+                else words
+            )
+            lang = _detect_lang_from_tokens(norm_words, stop_en, stop_es)
             primary = stop_en if lang == "en" else stop_es
             secondary = stop_es if lang == "en" else stop_en
-            for w in _basic_word_pattern.findall(normalized.lower()):
-                if len(w) < 2:
-                    continue
-                if w.isdigit():
-                    continue
-                if w in primary or w in secondary:
-                    continue
-                words_counter_nlp[w] += 1
+            for w in norm_words:
+                if len(w) >= 2 and not w.isdigit() and w not in primary and w not in secondary:
+                    words_counter_nlp[w] += 1
 
         # Sentiment (VADER) in-stream
-        sender = msg.get("sender")
         if vader is not None and sender:
             norm_text = normalized.strip()
             if norm_text:
@@ -1089,7 +1129,6 @@ def analyze_messages(messages):
                 sent_count_by_persona[sender] += 1
                 sent_counts_by_persona[sender][label] += 1
 
-                day = dt.date().isoformat()
                 sent_sum_by_day[day] += compound
                 sent_count_by_day[day] += 1
 

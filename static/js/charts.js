@@ -749,9 +749,20 @@ be interpreted by the parser and joined into a single message entry.
 		URL.revokeObjectURL(url);
 	};
 
+	const loadHtml2Canvas = () => {
+		if (typeof html2canvas !== "undefined") return Promise.resolve();
+		return new Promise((resolve, reject) => {
+			const script = document.createElement("script");
+			script.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
+			script.onload = resolve;
+			script.onerror = () => reject(new Error("Failed to load html2canvas"));
+			document.head.appendChild(script);
+		});
+	};
+
 	const downloadPNG = async () => {
 		const statsContent = document.getElementById("stats-content");
-		if (!statsContent || typeof html2canvas === "undefined") return;
+		if (!statsContent) return;
 
 		// Show loading state on button
 		const btn = document.getElementById("download-png-btn");
@@ -774,6 +785,7 @@ be interpreted by the parser and joined into a single message entry.
 		const downloadSection = statsContent.querySelector(".download-section");
 
 		try {
+			await loadHtml2Canvas();
 			// Hide download section from capture
 			if (downloadSection) downloadSection.style.display = "none";
 
